@@ -430,13 +430,19 @@ double OpenSMOKE_GasProp_HeatCapacity (const double* x) {
 }
 
 double OpenSMOKE_SolProp_HeatCapacity (const double* x) {
-  double Cp[thermodynamicsSolidMapXML->number_of_solid_species()];
+  // x: solid mole fractions (as documented, and as every caller passes them).
+  // cp [J/kg/K] = sum_i x_i Cp_i [J/kmol/K] / MW_mix, as OpenSMOKE_GasProp_HeatCapacity.
+  // The solid map has no cpMolar_Mixture_From_MoleFractions (OpenSMOKE++ raises an error), hence the loop.
+  // The previous loop, sum_i x_i Cp_i/MW_i, is the mass-fraction form: with mole fractions it overweights
+  // light species (10 wt% MOIST is 50 mol%), e.g. 2979 instead of 2038 J/kg/K for wet biomass at 300 K.
+  const unsigned int nss = thermodynamicsSolidMapXML->number_of_solid_species();
+  double Cp[nss];
   thermodynamicsSolidMapXML->cpMolar_SolidSpecies(Cp);
   double CpMix = 0.;
-  for (unsigned int i=0; i<thermodynamicsSolidMapXML->number_of_solid_species(); i++)
-    CpMix += x[i]*Cp[i]/OpenSMOKE_MW_Solid(i);
+  for (unsigned int i=0; i<nss; i++)
+    CpMix += x[i]*Cp[i];
 
-  return CpMix;
+  return CpMix/thermodynamicsSolidMapXML->SolidMolecularWeight_From_SolidMoleFractions(x);
 }
 
 void OpenSMOKE_GasProp_HeatCapacity_PureSpecies (double * cp) {
